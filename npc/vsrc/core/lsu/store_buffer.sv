@@ -66,8 +66,11 @@ module ysyx_24110006_STORE_BUFFER #(
 
   always_ff @(posedge i_clock) begin
     if (i_reset) rq_valid <= 0;
-    else if (i_flush) rq_valid <= rq_retire;
-    else if (push && pop) begin
+    else if (i_flush) begin
+      for (int i = 0; i < STORE_BUFFER_NUM; i++) begin
+        rq_valid[i] <= rq_retire[i] && !(pop && r_ptr == BUFFER_INDEX'(i));
+      end
+    end else if (push && pop) begin
       rq_valid[w_ptr] <= 1;
       rq_valid[r_ptr] <= 0;
     end else if (push) rq_valid[w_ptr] <= 1;
@@ -107,8 +110,7 @@ module ysyx_24110006_STORE_BUFFER #(
   endfunction
   always_comb begin
     for (int i = 0; i < STORE_BUFFER_NUM; i++) begin
-      check_valid[i] = (check.store_index == buffer[i].rob_index ||
-                        rob::is_older(buffer[i].rob_index, check.store_index)) &&
+      check_valid[i] = (rq_retire[i] || rob::is_older(buffer[i].rob_index, check.load_index)) &&
           is_related(check.addr, buffer[i].addr) && rq_valid[i];
     end
   end

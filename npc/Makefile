@@ -119,7 +119,9 @@ perf:
 	rm -rf $(BUILD_DIR)
 	python3 perf.py
 
+SIZE ?= test
+.PHONY: parallel
 parallel: $(BIN)
-	python3 parallel.py $^ "$(ARGS)"
+	python3 parallel.py $(BIN) --size $(SIZE)
 
 include ../Makefile

@@ -48,7 +48,7 @@ module RAT (
     for (int i = 0; i < 32; i++) begin
       if (i_reset) areg_state[i] <= IDLE;
       else begin
-        for (int j = 0; j < rename::COMMIT_COUNT; j++)
+        for (int j = 0; j < rename::RETIRE_COUNT; j++)
         if (retire.d[j].valid && retire.d[j].vrd == i) areg_state[i] <= READY;
       end
     end
@@ -97,6 +97,11 @@ module RAT (
   assign rq[0].old_index = rat[rq[0].vrd];
   assign rq[1].old_index = rq[0].valid && rq[1].vrd == rq[0].vrd ? rq[0].prd : rat[rq[1].vrd];
   assign rq[0].prs[0] = rat[rq[0].vrs[0]];
+  for (genvar src = 0; src < 2; src++) begin : gen_initial_value
+    assign rq[0].rs_zero[src] = rq[0].vrs[src] == 0 || reg_state[rq[0].vrs[src]] == IDLE;
+    assign rq[1].rs_zero[src] = rq[1].vrs[src] == 0 ||
+        (reg_state[rq[1].vrs[src]] == IDLE && !(rq[0].valid && rq[0].vrd == rq[1].vrs[src]));
+  end
   assign rq[0].prs[1] = rat[rq[0].vrs[1]];
   assign rq[1].prs[0] = rq[0].valid && rq[0].vrd == rq[1].vrs[0] ? rq[0].prd : rat[rq[1].vrs[0]];
   assign rq[1].prs[1] = rq[0].valid && rq[0].vrd == rq[1].vrs[1] ? rq[0].prd : rat[rq[1].vrs[1]];

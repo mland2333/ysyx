@@ -1,17 +1,17 @@
 module ysyx_24110006_BYPASS(
   input bypass::src_loction_t loc,
   input rf::rdata_t reg_rdata,
-  input [31:0] int_result [2],
+  input [31:0] int_result [bypass::INT_COUNT],
   input [31:0] lsu_result,
   output bypass::src_t src
 );
 
-assign src.d[0] = {32{(loc.loc[0][bypass::from_int0])}} & int_result[0] |
-                  {32{(loc.loc[0][bypass::from_int1])}} & int_result[1] |
-                  {32{(loc.loc[0][bypass::from_lsu])}} & lsu_result |
-                  {32{(loc.loc[0][bypass::from_reg])}} & reg_rdata.d[0];
-assign src.d[1] = {32{(loc.loc[1][bypass::from_int0])}} & int_result[0] |
-                  {32{(loc.loc[1][bypass::from_int1])}} & int_result[1] |
-                  {32{(loc.loc[1][bypass::from_lsu])}} & lsu_result |
-                  {32{(loc.loc[1][bypass::from_reg])}} & reg_rdata.d[1];
+  for (genvar operand = 0; operand < 2; operand++) begin : gen_operand
+    always_comb begin
+      src.d[operand] = ({32{loc.loc[operand][bypass::from_lsu]}} & lsu_result) |
+                       ({32{loc.loc[operand][bypass::from_reg]}} & reg_rdata.d[operand]);
+      for (int lane = 0; lane < bypass::INT_COUNT; lane++)
+        src.d[operand] |= {32{loc.loc[operand][lane]}} & int_result[lane];
+    end
+  end
 endmodule

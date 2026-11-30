@@ -1,7 +1,6 @@
 module BPU #(
     BHT_NUM   = 128,
-    WIDTH = 7,
-    PHT_NUM = 1024
+    WIDTH = 7
 ) (
     input i_clock,
     i_reset,
@@ -11,7 +10,7 @@ module BPU #(
     ,output perf::bpu_t perf_bpu
 `endif
 );
-  localparam PHT_INDEX = $clog2(PHT_NUM);
+  localparam PHT_INDEX = $bits(bp::pht_index_t);
   if_rq_bht #(.INDEX(PHT_INDEX)) rq_bht ();
   if_rq_pht #(.INDEX(PHT_INDEX)) rq_pht ();
   if_rq_btb rq_btb ();
@@ -31,6 +30,7 @@ module BPU #(
   assign rq_bht.pc = i_rq.pc;
 
   assign update_pht.taken = result.taken;
+  assign update_pht.index = result.pht_index;
   assign update_pht.valid = update_valid;
   assign rq_pht.index = rq_bht.index;
 
@@ -40,9 +40,16 @@ module BPU #(
   assign rq_btb.pc = i_rq.pc;
   assign rq_btb.pht_hit = rq_pht.pred_taken;
 
-  assign i_rq.pred_taken = rq_pht.pred_taken && rq_btb.hit;
-  assign i_rq.upc = rq_btb.upc;
-  assign i_rq.inst_valid = rq_btb.inst_valid;
+  logic [1:0] pred_taken;
+  assign pred_taken = rq_btb.hit & {2{rq_pht.pred_taken}};
+  assign i_rq.next_pc = (|pred_taken) ? rq_btb.upc :
+                        i_rq.pc + (rq_btb.inst_valid[1] ? 8 : 4);
+  assign i_rq.prediction.inst_valid = rq_btb.inst_valid;
+  for (genvar lane = 0; lane < 2; lane++) begin : gen_prediction
+    assign i_rq.prediction.d[lane].pred_taken = pred_taken[lane];
+    assign i_rq.prediction.d[lane].pred_pc = rq_btb.upc;
+    assign i_rq.prediction.d[lane].pht_index = rq_pht.index;
+  end
   /* logic [BHT_NUM-1:0][1:0] offsets; */
   /* logic [BHT_NUM-1:0] valid; */
   /* always_ff @(posedge i_clock)begin */
@@ -69,12 +76,11 @@ module BPU #(
       .i_clock(i_clock),
       .i_reset(i_reset),
       .update(update_bht),
-      .update_index(update_pht.index),
       .i_rq(rq_bht)
   );
 
   PHT #(
-      .NUM(PHT_NUM)
+      .NUM(bp::PHT_NUM)
   ) mpht (
       .i_clock(i_clock),
       .i_reset(i_reset),

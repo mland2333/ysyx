@@ -113,10 +113,10 @@ module ysyx_24110006_ICACHE #(
 
   assign i_rq.cache_ready = ready_s1_or;
   assign i_rq.valid = valid_s2;
-  assign i_rq.rdata1 = cache_line_s2.data[{addr_s2.offset, 3'b000}+:32];
-  addr_info_t addr_s2_2;
-  assign addr_s2_2.offset = addr_s2.offset + 4;
-  assign i_rq.rdata2 = cache_line_s2.data[{addr_s2_2.offset, 3'b000}+:32];
+  for (genvar lane = 0; lane < 2; lane++) begin : gen_fetch_word
+    wire [OFFSET_WIDTH-1:0] offset = addr_s2.offset + OFFSET_WIDTH'(4 * lane);
+    assign i_rq.rdata[lane] = cache_line_s2.data[{offset, 3'b000}+:32];
+  end
   assign i_rq.pc = addr_s2;
   assign i_rq.bp_info_out = bp_info_s2;
 

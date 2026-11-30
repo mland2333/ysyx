@@ -55,7 +55,8 @@ Sdb::Sdb(Args &args_, Sim *sim_, Memory *mem_)
   if (args.is_diff) {
     const Area *area = mem_->find_area_has_image();
     diff = new Diff(area, &sim->cpu);
-    diff->init_difftest(diff_file, 1234);
+    const char *ref = std::getenv("NEMU_REF_SO");
+    diff->init_difftest(ref ? ref : diff_file, 1234);
   }
   if (args.is_vga)
     init_vga();
@@ -79,14 +80,10 @@ SIM_STATE Sdb::exec_once() {
     /* if (args.is_ftrace) ftrace->trace(pc, sim->get_upc(), sim->is_jump()); */
     is_time_to_trace = false;
   }
-  if (args.is_diff && is_time_to_diff) {
-    is_time_to_diff = false;
-    if (!diff->difftest_step(1))
+  if (args.is_diff && diff_retire_count) {
+    if (!diff->difftest_step(diff_retire_count))
       state = SIM_STATE::DIFF_FAILURE;
-  } else if (args.is_diff && is_time_to_diff2) {
-    is_time_to_diff2 = false;
-    if (!diff->difftest_step(2))
-      state = SIM_STATE::DIFF_FAILURE;
+    diff_retire_count = 0;
   }
   if (args.is_vga)
     if (device_update() == -1)
@@ -113,7 +110,7 @@ SIM_STATE Sdb::exec(uint32_t n) {
   for (int i = 0; i < n; i++) {
 
     pid_t pid;
-    if (clk_num % 50000 == 0) {
+    if (args.replay && clk_num % 50000 == 0) {
       pid = fork();
       if (pid == 0) {
         signal(SIGUSR1, wakeup_handler);
@@ -145,6 +142,7 @@ SIM_STATE Sdb::exec(uint32_t n) {
     }
     SIM_STATE sim_state = exec_once();
     if (sim_state != SIM_STATE::NORMAL) {
+      if (!args.replay) return sim_state;
       if (sim_state == SIM_STATE::QUIT && !args.is_gtk) {
         if (pid_num == 1)
           kill(pids[0], SIGKILL);

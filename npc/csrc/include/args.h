@@ -12,6 +12,7 @@ public:
   bool is_nvboard = false;
   bool is_gtk = false;
   bool is_batch = false;
+  bool replay = true;
   bool is_itrace = false;
   bool is_ftrace = false;
   bool is_mtrace = false;
@@ -23,6 +24,7 @@ public:
   Args(int argc, char* argv[]){
     constexpr struct option table[] = {
       {"batch", no_argument, NULL, 'b'},
+      {"no-replay", no_argument, NULL, 256},
       {"log", required_argument, NULL, 'l'},
       {"diff", no_argument, NULL, 'd'},
       {"perf", no_argument, NULL, 'p'},
@@ -38,6 +40,9 @@ public:
   int o;
   while ((o = getopt_long(argc, argv, "-bhnigdfmvp", table, NULL)) != -1) {
     switch (o) {
+    case 256:
+      replay = false;
+      break;
     case 'g':
       is_gtk = true;
       break;

@@ -1,100 +1,117 @@
+"""Run RV32I microbench cases in isolated NPC processes."""
+
+import argparse
+import csv
 import os
-import subprocess
-import re
-import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import time
 
-# 定义测试文件名称列表
-test_files = ["qsort", "queen", "bf", "fib", "sieve", "15pz", "dinic", "lzip", "ssort", "md5"]
-# 数据提取的正则表达式
-perf_patterns = {
-    "total_clk": r"total host clk = (\d+)",
-    "total_inst": r"total host instructions = (\d+)",
-    "hit_counter": r"hit_counter = (\d+)",
-    "miss_counter": r"miss_counter = (\d+)",
-    "miss_time": r"miss_time = (\d+)"
-}
+NPC = Path(__file__).resolve().parent
+BENCH = NPC.parent / "am-kernels/benchmarks/microbench"
+CASES = ("qsort", "queen", "bf", "fib", "sieve", "15pz", "dinic", "lzip", "ssort", "md5")
+COUNTERS = ("instructions", "cycles", "branches", "direction_misses", "flushes")
+PLACEHOLDER = b"The insert-arg rule in Makefile will insert mainargs here."
 
-# 结果统计
-results = {}
 
-# 工作目录
-bench_dir = "/home/mland/ysyx-workbench/am-kernels/benchmarks/microbench"
-npc_dir = "/home/mland/ysyx-workbench/npc"
-main_args = ""
-def run_make(test_name):
-    """串行执行 make"""
-    os.chdir(bench_dir)
-    make_cmd = f"make ARCH=riscv32e-ysyxsoc compile -B NPCFLAGS='-b -p' mainargs=train TEST={test_name}"
-    try:
-        subprocess.run(make_cmd, shell=True, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        print(f"[INFO] Make completed for {test_name}")
-        return test_name, True
-    except subprocess.CalledProcessError as e:
-        print(f"[ERROR] Make failed for {test_name}: {e}")
-        return test_name, False
+def run_case(sim, size, case, image, offset, directory, timeout):
+    work = directory / case
+    work.mkdir()
+    args = f"{size}/{case}".encode().ljust(64, b"\0")
+    (work / "microbench.bin").write_bytes(image[:offset] + args + image[offset + 64:])
+    start = time.monotonic()
+    with (work / "sim.log").open("w") as log:
+        subprocess.run([sim, "microbench.bin", "-b", "-p", "--no-replay"],
+                       cwd=work, stdout=log, stderr=subprocess.STDOUT,
+                       timeout=timeout, check=True)
+    elapsed = time.monotonic() - start
+    output = (work / "sim.log").read_text(errors="replace")
+    if (re.findall(r"^\[([\w]+)\] .*", output, re.M) != [case]
+            or not re.search(rf"^\[{case}\].* Passed\.$", output, re.M)
+            or "MicroBench PASS" not in output or "HIT GOOD TRAP" not in output):
+        raise ValueError("case validation failed")
+    inst = re.search(r"^inst_num = (\d+) clk_num = (\d+)$", output, re.M)
+    branch = re.search(r"^branch: [^:\n]+:\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)$", output, re.M)
+    flush = re.search(r"^flush_num = (\d+)$", output, re.M)
+    if not (inst and branch and flush):
+        raise ValueError("missing NPC performance counters")
+    right, false_taken, correct_nt, false_nt = map(int, branch.groups())
+    return dict(instructions=int(inst[1]), cycles=int(inst[2]),
+                branches=right + false_taken + correct_nt + false_nt,
+                direction_misses=false_taken + false_nt, flushes=int(flush[1]),
+                wall_s=elapsed)
 
-def run_main(cmd, test_name, args):
-    """并行执行 ./build/main 并解析结果"""
-    img_name = "microbench_" + test_name + "-riscv32e-ysyxsoc.bin"
-    run_cmd = f"{npc_dir}/{cmd} {bench_dir}/build/{img_name} {args}"
-    print(f"[INFO] run {run_cmd}")
-    try:
-        output = subprocess.run(run_cmd, shell=True, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        output_text = output.stdout.decode("utf-8")
-        print(f"[INFO] Execution completed for {test_name}")
-    except subprocess.CalledProcessError as e:
-        print(f"[ERROR] Running main failed for {test_name}")
-        return test_name, None
-
-    # 解析输出数据
-    data = {}
-    for key, pattern in perf_patterns.items():
-        match = re.search(pattern, output_text)
-        if match:
-            data[key] = int(match.group(1))
-        else:
-            data[key] = None
-
-    return test_name, data
 
 def main():
-    # 1. 串行执行 make
-    for test_name in test_files:
-        _, success = run_make(test_name)
-        if not success:
-            print(f"[ERROR] Skipping {test_name} due to make failure.")
-            continue
-    cmd = sys.argv[1]
-    main_args = sys.argv[2]
-    # 2. 并行执行 ./build/main
-    with ThreadPoolExecutor() as executor:
-        future_to_test = {executor.submit(run_main, cmd, test, main_args): test for test in test_files}
-        for future in as_completed(future_to_test):
-            test_name = future_to_test[future]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("sim", type=Path)
+    parser.add_argument("--size", choices=("test", "train"), default="test")
+    parser.add_argument("--timeout", type=float, help="host seconds per case")
+    args = parser.parse_args()
+    if args.timeout is not None and args.timeout <= 0:
+        parser.error("timeout must be positive")
+    sim = args.sim.resolve(strict=True)
+    root = NPC / "build/performance/parallel"
+    root.mkdir(parents=True, exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix=f"{args.size}-", dir=root))
+    print(f"Results: {directory}", flush=True)
+    env = dict(os.environ, AM_HOME=str(NPC.parent / "abstract-machine"))
+    prefix = env.get("CROSS_COMPILE", "riscv64-unknown-elf-")
+    # Extract the unpatched arguments from the ELF even after an AM 'insert-arg' run.
+    with (directory / "build.log").open("w") as log:
+        subprocess.run(["make", "-C", BENCH, "ARCH=riscv32-npc",
+                        f"CROSS_COMPILE={prefix}", "image"], env=env, stdout=log,
+                       stderr=subprocess.STDOUT, check=True)
+    template = directory / "template.bin"
+    subprocess.run([prefix + "objcopy", "-S", "--set-section-flags", ".bss=alloc,contents",
+                    "-O", "binary", BENCH / "build/microbench-riscv32-npc.elf", template],
+                   check=True)
+    image = template.read_bytes()
+    if image.count(PLACEHOLDER.ljust(64, b"\0")) != 1:
+        raise ValueError("missing or ambiguous AM mainargs placeholder")
+    offset = image.index(PLACEHOLDER)
+    results = {}
+    errors = {}
+    start = time.monotonic()
+    with ThreadPoolExecutor(max_workers=len(CASES)) as pool:
+        futures = {pool.submit(run_case, sim, args.size, case, image, offset,
+                               directory, args.timeout): case for case in CASES}
+        for future in as_completed(futures):
+            case = futures[future]
             try:
-                test_name, data = future.result()
-                if data:
-                    results[test_name] = data
-            except Exception as exc:
-                print(f"[ERROR] Test {test_name} generated an exception: {exc}")
+                results[case] = future.result()
+                print(f"{case}: PASS ({results[case]['wall_s']:.2f}s)", flush=True)
+            except (ValueError, OSError, subprocess.SubprocessError) as exc:
+                errors[case] = str(exc)
+                print(f"{case}: FAIL ({exc}); see {directory / case / 'sim.log'}", flush=True)
+    elapsed = time.monotonic() - start
+    fields = ("case", "status", *COUNTERS, "ipc", "direction_accuracy", "wall_s")
+    with (directory / "summary.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        if not errors:
+            results["TOTAL"] = {k: sum(row[k] for row in results.values()) for k in COUNTERS}
+            results["TOTAL"]["wall_s"] = elapsed
+        for case in (*CASES, "TOTAL"):
+            if case not in results:
+                writer.writerow(dict(case=case, status="FAIL"))
+                continue
+            row = results[case]
+            row["ipc"] = row["instructions"] / row["cycles"]
+            row["direction_accuracy"] = (1 - row["direction_misses"] / row["branches"]
+                                         if row["branches"] else "")
+            writer.writerow(dict(case=case, status="PASS", **row))
+    print(f"{len(CASES) - len(errors)}/{len(CASES)} passed; wall {elapsed:.2f}s")
+    if not errors:
+        total = results["TOTAL"]
+        print(f"cycles {total['cycles']}, instructions {total['instructions']}, "
+              f"IPC {total['ipc']:.6f}, branch accuracy {total['direction_accuracy']:.2%}, "
+              f"flushes {total['flushes']}")
+    return int(bool(errors))
 
-    # 3. 打印收集到的结果
-    print("\n[Results]")
-    for test_name, data in results.items():
-        print(f"{test_name}: {data}")
-
-    # 4. 汇总统计
-    summary = {key: 0 for key in perf_patterns.keys()}
-    for data in results.values():
-        for key in perf_patterns.keys():
-            if data[key] is not None:
-                summary[key] += data[key]
-
-    print("\n[Summary]")
-    for key, value in summary.items():
-        print(f"{key}: {value}")
 
 if __name__ == "__main__":
-    main()
-
+    raise SystemExit(main())

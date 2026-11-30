@@ -46,6 +46,7 @@ module ysyx_24110006_DISPATCH (
   always_comb begin
     for (int i = 0; i < 2; i++) begin
       rob_info.d[i].pc = dispatch_info.d[i].basic_inst_info.pc;
+      rob_info.d[i].pht_index = dispatch_info.d[i].bp_info.pht_index;
       rob_info.d[i].reg_wen = dispatch_info.d[i].reg_wen;
       rob_info.d[i].prd = dispatch_info.d[i].prd;
       rob_info.d[i].vrd = dispatch_info.d[i].vrd;

@@ -2,6 +2,7 @@
 package rob;
   typedef struct packed {
     logic [31:0] pc;
+    bp::pht_index_t pht_index;
     logic reg_wen;
     rf::preg prd;
     rf::vreg vrd;

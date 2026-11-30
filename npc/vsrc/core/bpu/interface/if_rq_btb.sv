@@ -1,6 +1,6 @@
 interface if_rq_btb ();
   logic [31:0] pc;
-  logic hit;
+  logic [1:0] hit;
   logic [31:0] upc;
   logic [1:0] inst_valid;
   logic pht_hit;

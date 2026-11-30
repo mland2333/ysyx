@@ -1,9 +1,7 @@
 `ifndef CONFIG_YOSYS
 import "DPI-C" function void quit();
-import "DPI-C" function void difftest();
-import "DPI-C" function void difftest2();
-import "DPI-C" function void diff_skip();
-import "DPI-C" function void diff_skip2();
+import "DPI-C" function void difftest(input int count);
+import "DPI-C" function void diff_skip(input int lane);
 import "DPI-C" function void fetch_inst();
 import "DPI-C" context function void update_pc(input int pc);
 import "DPI-C" context function void update_reg(
@@ -51,11 +49,10 @@ module ysyx_24110006_top (
   end
   always @(posedge clock) begin
     if (retire_valid[0]) begin
-      if (difftest_skip[0]) diff_skip();
-      if (difftest_skip[1] && retire_valid[1]) diff_skip2();
+      for (int lane = 0; lane < 2; lane++)
+        if (retire_valid[lane] && difftest_skip[lane]) diff_skip(lane);
       if (sim_quit) quit();
-      if (retire_valid[1]) difftest2();
-      else difftest();
+      difftest($countones(retire_valid));
     end
   end
   reg [63:0] mtime;
@@ -104,9 +101,9 @@ module ysyx_24110006_top (
     end
   end
 `endif
-  rf::rinfo_t reg_rinfo_int[0], reg_rinfo_load, reg_rinfo_store;
-  rf::rdata_t reg_rdata_int[0], reg_rdata_load, reg_rdata_store;
-  rf::winfo_t reg_winfo_int[0], reg_winfo_lsu;
+  rf::rinfo_t reg_rinfo[4];
+  rf::rdata_t reg_rdata[4];
+  rf::winfo_t reg_winfo[3];
   if_axi_read icache_axi ();
   if_lsu_adapter rq_axi ();
   if_lsu_dcache rq_dcache ();
@@ -174,8 +171,8 @@ module ysyx_24110006_top (
   assign commit = {rename_commit_load, rename_commit_int[1], rename_commit_int[0]};
   rob::wb_index rob_int[2], rob_load, rob_store;
   logic [31:0] bypass_int[2];
-  assign bypass_int[0] = reg_winfo_int[0].wdata;
-  assign bypass_int[1] = reg_winfo_int[1].wdata;
+  assign bypass_int[0] = reg_winfo[0].wdata;
+  assign bypass_int[1] = reg_winfo[1].wdata;
   logic store_prior;
 `ifndef CONFIG_YSYXSOC
   if_axi_write uart_axi ();
@@ -298,22 +295,22 @@ module ysyx_24110006_top (
           .wakeup(wakeup),
           .commit(commit),
           .issue_inst(issue_int[i]),
-          .reg_rinfo(reg_rinfo_int[i]),
+          .reg_rinfo(reg_rinfo[i]),
           .loc(src_loction_int[i]),
           .i_vr(dispatch_vr_int[i]),
           .o_vr(iq_vr_int[i])
       );
       ysyx_24110006_BYPASS mbypass_int (
           .loc(src_loction_int[i]),
-          .reg_rdata(reg_rdata_int[i]),
+          .reg_rdata(reg_rdata[i]),
           .int_result(bypass_int),
-          .lsu_result(reg_winfo_lsu.wdata),
+          .lsu_result(reg_winfo[rf::LOAD_PORT].wdata),
           .src(bypass_src_int[i])
       );
       ysyx_24110006_ALUOP maluop (
           .csr_rdata(csr_rdata),
           .src(bypass_src_int[i]),
-          .reg_rinfo(reg_rinfo_int[i]),
+          .reg_rinfo(reg_rinfo[i]),
           .issue_info(issue_int[i]),
           .exu_info(exu_info[i])
       );
@@ -324,7 +321,7 @@ module ysyx_24110006_top (
           .issue_inst(exu_info[i]),
           .commit(commit_int[i]),
           .rename_commit(rename_commit_int[i]),
-          .winfo(reg_winfo_int[i]),
+          .winfo(reg_winfo[i]),
           .i_vr(iq_vr_int[i]),
           .i_flush(flush | fencei)
       );
@@ -339,7 +336,7 @@ module ysyx_24110006_top (
       .wakeup(wakeup),
       .commit(commit),
       .issue_inst(issue_load),
-      .reg_rinfo(reg_rinfo_load),
+      .reg_rinfo(reg_rinfo[rf::LOAD_PORT]),
       .store_commit(store_commit),
       .loc(src_loction_load),
       .older_store(older_store),
@@ -356,7 +353,7 @@ module ysyx_24110006_top (
       .wakeup(wakeup),
       .commit(commit),
       .issue_inst(issue_store),
-      .reg_rinfo(reg_rinfo_store),
+      .reg_rinfo(reg_rinfo[rf::STORE_PORT]),
       .store_commit(store_commit),
       .loc(src_loction_store),
       .older_store(older_store),
@@ -366,17 +363,9 @@ module ysyx_24110006_top (
   ysyx_24110006_RegisterFile mreg (
       .i_clock(clock),
       .i_reset(reset),
-      .rinfo1 (reg_rinfo_int[0]),
-      .rdata1 (reg_rdata_int[0]),
-      .rinfo2 (reg_rinfo_load),
-      .rdata2 (reg_rdata_load),
-      .rinfo3 (reg_rinfo_store),
-      .rdata3 (reg_rdata_store),
-      .rinfo4 (reg_rinfo_int[1]),
-      .rdata4 (reg_rdata_int[1]),
-      .winfo1 (reg_winfo_int[0]),
-      .winfo2 (reg_winfo_lsu),
-      .winfo3 (reg_winfo_int[1])
+      .rinfo(reg_rinfo),
+      .rdata(reg_rdata),
+      .winfo(reg_winfo)
 `ifdef CONFIG_SIM,
       .i_rat  (rat)
 `endif
@@ -392,9 +381,9 @@ module ysyx_24110006_top (
   /* ); */
   ysyx_24110006_BYPASS mbypass_store (
       .loc(src_loction_store),
-      .reg_rdata(reg_rdata_store),
+      .reg_rdata(reg_rdata[rf::STORE_PORT]),
       .int_result(bypass_int),
-      .lsu_result(reg_winfo_lsu.wdata),
+      .lsu_result(reg_winfo[rf::LOAD_PORT].wdata),
       .src(bypass_src_store)
   );
   ysyx_24110006_AGU_STORE magu_store (
@@ -426,9 +415,9 @@ module ysyx_24110006_top (
   );
   ysyx_24110006_BYPASS mbypass_load (
       .loc(src_loction_load),
-      .reg_rdata(reg_rdata_load),
+      .reg_rdata(reg_rdata[rf::LOAD_PORT]),
       .int_result(bypass_int),
-      .lsu_result(reg_winfo_lsu.wdata),
+      .lsu_result(reg_winfo[rf::LOAD_PORT].wdata),
       .src(bypass_src_load)
   );
   ysyx_24110006_AGU_LOAD magu_load (
@@ -447,7 +436,7 @@ module ysyx_24110006_top (
       .i_rq(rq_agu_load),
       .o_rq(rq_lunit),
       .check(load_check),
-      .winfo(reg_winfo_lsu),
+      .winfo(reg_winfo[rf::LOAD_PORT]),
       .rename_commit(rename_commit_load),
       .lsu_wakeup(lsu_wakeup),
       .commit(commit_load)

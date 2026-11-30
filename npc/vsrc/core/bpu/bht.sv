@@ -5,7 +5,6 @@ module BHT #(
     input i_clock,
     input i_reset,
     input bp::update_bht_t update,
-    output [9:0] update_index,
     if_rq_bht.in i_rq
 );
   localparam INDEX = $clog2(NUM);
@@ -22,5 +21,4 @@ module BHT #(
   end
 
   assign i_rq.index   = {bht[hash(i_rq.pc)], i_rq.pc[6:4]};
-  assign update_index = {bht[hash(update.pc)], update.pc[6:4]};
 endmodule

@@ -13,7 +13,8 @@ module ysyx_24110006_IFU (
     if_pipeline_vr.out o_vr
 );
   logic [31:0] pc;
-  bp::info_t bp_info;
+  wire request_fire = o_icache_rq.rq && o_icache_rq.cache_ready;
+  wire response_fire = o_icache_rq.valid && o_vr.ready;
   localparam MROM = 32'h20000000;
   localparam FLASH = 32'h30000000;
   localparam NPC_START = 32'h80000000;
@@ -28,28 +29,23 @@ module ysyx_24110006_IFU (
       pc <= bp_result.taken ? bp_result.upc : bp_result.pc + 4;
     end else if (i_fencei) begin
       pc <= bp_result.pc + 4;
-    end else if (o_icache_rq.rq && o_icache_rq.cache_ready) begin
-      if (rq_bp.pred_taken) pc <= rq_bp.upc;
-      else if (pc[3:2] == 2'b11) pc <= pc + 4;
-      else pc <= pc + 8;
+    end else if (request_fire) begin
+      pc <= rq_bp.next_pc;
     end
   end
   logic rq_icache;
   always_ff @(posedge i_clock) begin
     if (i_reset) rq_icache <= 0;
     else if (o_vr.ready) rq_icache <= 1;
-    else if (o_icache_rq.rq && o_icache_rq.cache_ready) rq_icache <= 0;
+    else if (request_fire) rq_icache <= 0;
   end
 
+  // Outstanding fetch requests use a unary count: 00, 01, 11.
   logic [1:0] rq_vector;
   always_ff @(posedge i_clock) begin
     if (i_reset) rq_vector <= 0;
-    else begin
-      if (!(o_icache_rq.rq && o_icache_rq.cache_ready && o_icache_rq.valid && o_vr.ready)) begin
-        rq_vector[1] <= o_icache_rq.rq && o_icache_rq.cache_ready ? rq_vector[0] : o_icache_rq.valid && o_vr.ready ? 0 : rq_vector[1];
-        rq_vector[0] <= o_icache_rq.rq && o_icache_rq.cache_ready ? 1 : o_icache_rq.valid && o_vr.ready && !rq_vector[1] ? 0 : rq_vector[0];
-      end
-    end
+    else if (request_fire && !response_fire) rq_vector <= (rq_vector << 1) | 2'b01;
+    else if (response_fire && !request_fire) rq_vector <= rq_vector >> 1;
   end
   logic in_flush;
   always_ff @(posedge i_clock) begin
@@ -61,38 +57,20 @@ module ysyx_24110006_IFU (
   assign o_icache_rq.ready = o_vr.ready;
   assign o_icache_rq.addr = pc;
   assign o_icache_rq.flush = i_fencei;
-  assign o_icache_rq.bp_info_in.d1.pred_taken = rq_bp.pred_taken;
-  assign o_icache_rq.bp_info_in.d1.pred_pc = rq_bp.upc;
-  assign o_icache_rq.bp_info_in.d2.pred_taken = rq_bp.pred_taken;
-  assign o_icache_rq.bp_info_in.d2.pred_pc = rq_bp.upc;
-  assign o_icache_rq.bp_info_in.inst_valid = rq_bp.inst_valid;
   assign rq_bp.pc = pc;
-  logic [31:0] imm1, imm2;
+  assign o_icache_rq.bp_info_in = rq_bp.prediction;
   assign o_vr.valid = o_icache_rq.valid && !i_flush && !in_flush;
-  pipe::ifu2idu_single_t to_idu1, to_idu2;
-  assign to_idu1.inst = o_icache_rq.rdata1;
-  assign to_idu1.pc = o_icache_rq.pc;
-  assign to_idu1.exception = 0;
-  assign to_idu1.mcause = 0;
-  assign to_idu1.imm = imm1;
-  assign to_idu1.bp_info = o_icache_rq.bp_info_out.d1;
-
-  assign to_idu2.inst = o_icache_rq.rdata2;
-  assign to_idu2.pc = o_icache_rq.pc + 4;
-  assign to_idu2.exception = 0;
-  assign to_idu2.mcause = 0;
-  assign to_idu2.imm = imm2;
-  assign to_idu2.bp_info = o_icache_rq.bp_info_out.d2;
-  assign to_idu.d1 = to_idu1;
-  assign to_idu.d2 = to_idu2;
   assign to_idu.inst_valid = o_icache_rq.bp_info_out.inst_valid;
-  ysyx_24110006_IMM mimm1 (
-      .i_inst(o_icache_rq.rdata1),
-      .o_imm (imm1)
-  );
-  ysyx_24110006_IMM mimm2 (
-      .i_inst(o_icache_rq.rdata2),
-      .o_imm (imm2)
-  );
 
+  for (genvar lane = 0; lane < 2; lane++) begin : gen_fetch_lane
+    assign to_idu.d[lane].inst = o_icache_rq.rdata[lane];
+    assign to_idu.d[lane].pc = o_icache_rq.pc + 4 * lane;
+    assign to_idu.d[lane].exception = 0;
+    assign to_idu.d[lane].mcause = 0;
+    assign to_idu.d[lane].bp_info = o_icache_rq.bp_info_out.d[lane];
+    ysyx_24110006_IMM mimm (
+        .i_inst(o_icache_rq.rdata[lane]),
+        .o_imm(to_idu.d[lane].imm)
+    );
+  end
 endmodule

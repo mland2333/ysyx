@@ -35,13 +35,11 @@ module ysyx_24110006_IDU (
   assign i_vr.ready = (r_ready | o_vr.ready);
   assign update_reg = r_valid && (r_ready || o_vr.ready) && !i_flush;
 
-  DECODER mdecoder0(
-    .ifu_data(ifu_data.d1),
-    .to_rename(to_rename.d[0])
-  );
-  DECODER mdecoder1(
-    .ifu_data(ifu_data.d2),
-    .to_rename(to_rename.d[1])
-  );
+  for (genvar lane = 0; lane < 2; lane++) begin : gen_decode_lane
+    DECODER mdecoder (
+        .ifu_data(ifu_data.d[lane]),
+        .to_rename(to_rename.d[lane])
+    );
+  end
   assign to_rename.inst_valid = ifu_data.inst_valid;
 endmodule

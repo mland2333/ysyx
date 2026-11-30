@@ -1,6 +1,8 @@
 `include "common_config"
 
 package rf;
+  // Ports 0 and 1 serve the two integer issue units.
+  localparam int LOAD_PORT = 2, STORE_PORT = 3;
 
   typedef logic [`PREG_NUM_INDEX-1:0] preg;
   typedef logic [1:0][`PREG_NUM_INDEX-1:0] pregs;

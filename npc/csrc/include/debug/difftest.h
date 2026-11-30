@@ -22,8 +22,7 @@ public:
   ~Diff(){ delete ref_cpu;}
   void init_difftest(const char *ref_so_file, int port);
   bool difftest_step(int n);
-  void diff_skip_step(){ diff_skip_buf[0] = true; }
-  void diff_skip_step2(){ diff_skip_buf[1] = true; }
+  void diff_skip_step(int lane) { diff_skip_buf[lane] = true; }
 
 };
 

@@ -28,8 +28,7 @@ class Sdb {
   Itrace *itrace;
   Ftrace *ftrace;
   Diff *diff;
-  bool is_time_to_diff = false;
-  bool is_time_to_diff2 = false;
+  int diff_retire_count = 0;
   bool is_time_to_trace = false;
   uint64_t rtc_begin;
   uint64_t inst_num = 0;
@@ -66,16 +65,11 @@ public:
   void quit() { sim->quit(); }
   uint64_t get_rtc();
   int run();
-  void diff_skip_step() {
+  void diff_skip_step(int lane = 0) {
     if (args.is_diff)
-      diff->diff_skip_step();
+      diff->diff_skip_step(lane);
   }
-  void diff_skip_step2() {
-    if (args.is_diff)
-      diff->diff_skip_step2();
-  }
-  void difftest() { is_time_to_diff = true; }
-  void difftest2() { is_time_to_diff2 = true; }
+  void difftest(int count) { diff_retire_count = count; }
   void fetch_inst() {
     is_time_to_trace = true;
   }

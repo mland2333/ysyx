@@ -36,7 +36,8 @@ module BTB #(
     for (int i = 0; i < NUM; i++) begin
       if (i_reset) begin
         valid[i] <= 0;
-      end else if (update.valid && update_index == i && (!valid[i] || update_offset <= btbs[i].offset)) begin
+      end else if (update.valid && update_index == i &&
+                   (!valid[i] || update_tag != btbs[i].tag || update_offset <= btbs[i].offset)) begin
         btbs[i].tag <= update_tag;
         btbs[i].target <= update.upc;
         btbs[i].offset <= update_offset;
@@ -44,10 +45,11 @@ module BTB #(
       end
     end
   end
-  function logic in_effect(logic [1:0] rq, offset);
-    return rq == offset || rq==0 && offset==1 || rq==1&&offset==2 || rq==2&&offset==3;
-  endfunction
-  assign i_rq.hit = rq_tag == btbs[rq_index].tag && in_effect(rq_offset, btbs[rq_index].offset);
+  for (genvar lane = 0; lane < 2; lane++) begin : gen_hit
+    // Compare at full width so slot 1 cannot wrap into the next block.
+    assign i_rq.hit[lane] = valid[rq_index] && rq_tag == btbs[rq_index].tag &&
+                            ({1'b0, rq_offset} + 3'(lane) == {1'b0, btbs[rq_index].offset});
+  end
   assign i_rq.upc = btbs[rq_index].target;
-  assign i_rq.inst_valid = i_rq.hit && i_rq.pht_hit && rq_offset == btbs[rq_index].offset || rq_offset == 2'b11 ? 2'b01 : 2'b11;
+  assign i_rq.inst_valid = {(rq_offset != 2'b11) && !(i_rq.hit[0] && i_rq.pht_hit), 1'b1};
 endmodule

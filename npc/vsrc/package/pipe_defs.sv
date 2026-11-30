@@ -10,7 +10,7 @@ package pipe;
     bp::info_t bp_info;
   } ifu2idu_single_t;
   typedef struct packed {
-    ifu2idu_single_t d1, d2;
+    ifu2idu_single_t [1:0] d;
     logic [1:0] inst_valid;
   } ifu2idu_t;
   typedef struct packed {

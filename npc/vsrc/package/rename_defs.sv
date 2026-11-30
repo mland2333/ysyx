@@ -20,6 +20,6 @@ package rename;
     logic w_prior, r_prior;
     logic [`PREG_NUM_INDEX-2:0] w_ptr, r_ptr;
     logic [`PREG_NUM_INDEX:0] count;
-    logic [`PREG_NUM/2-1:0][`PREG_NUM_INDEX-1:0] fifo1, fifo2;
+    logic [1:0][`PREG_NUM/2-1:0][`PREG_NUM_INDEX-1:0] fifo;
   } free_list_backup_t;
 endpackage

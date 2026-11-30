@@ -36,8 +36,8 @@ module ysyx_24110006_RENAME #(
   assign update_reg = r_valid && (r_ready || o_vr.ready) && !i_flush && !full && !almost_full;
 
   localparam PREG_NUM_INDEX = $clog2(PREG_NUM);
-  if_rq_fifo #(.WIDTH(PREG_NUM_INDEX)) rq[1:0] ();
-  if_rq_fifo #(.WIDTH(PREG_NUM_INDEX)) backup_rq[1:0] ();
+  if_rq_fifo #(.WIDTH(PREG_NUM_INDEX)) rq[2] ();
+  if_rq_fifo #(.WIDTH(PREG_NUM_INDEX)) backup_rq[2] ();
   logic [1:0] pop;
   assign pop = {
     from_idu.inst_valid[1] && from_idu.d[1].reg_wen, from_idu.inst_valid[0] && from_idu.d[0].reg_wen
@@ -68,8 +68,7 @@ module ysyx_24110006_RENAME #(
       .i_clock(i_clock),
       .i_reset(i_reset),
       .i_flush(flush_retire),
-      .rq1(rq[0]),
-      .rq2(rq[1]),
+      .rq(rq),
       .empty(free_list_empty),
       .almost_empty(free_list_almost_empty),
       .full(free_list_full),
@@ -82,8 +81,7 @@ module ysyx_24110006_RENAME #(
   ) mfree_list_backup (
       .i_clock(i_clock),
       .i_reset(i_reset),
-      .rq1(backup_rq[0]),
-      .rq2(backup_rq[1]),
+      .rq(backup_rq),
       .backup(free_list_backup)
   );
   logic full, empty, almost_full;
@@ -135,7 +133,7 @@ module ysyx_24110006_RENAME #(
         end else if (update_reg) begin
           prs[i] <= rq_rat[i].prs;
           prd[i] <= rq_rat[i].prd;
-          rs_zero[i] <= {from_idu.d[i].vrs[1] == 0, from_idu.d[i].vrs[0] == 0};
+          rs_zero[i] <= rq_rat[i].rs_zero;
         end
       end
     end
