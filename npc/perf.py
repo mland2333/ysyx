@@ -6,9 +6,9 @@ import subprocess
 def run_microbench():
     ysyx_home = os.getenv("YSYX_HOME", "/path/to/ysyx")
     command = (
-        f"cd {ysyx_home}/am-kernels/benchmarks/microbench && "
+        f"cd {ysyx_home}/npc/tests/microbench && "
         f"make ARCH=riscv32e-ysyxsoc run NPCFLAGS=\"-b -p\" mainargs=test"
-        # f"cd {ysyx_home}/am-kernels/tests/cpu-tests && "
+        # f"cd {ysyx_home}/npc/tests/cpu-tests && "
         # f"make ARCH=riscv32e-ysyxsoc run NPCFLAGS=\"-b -p\" ALL=quick-sort"
     )
     result = subprocess.run(command, shell=True, capture_output=True, text=True)

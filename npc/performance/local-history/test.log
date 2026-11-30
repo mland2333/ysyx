@@ -1,0 +1,29 @@
+[1;34m[/nfs/home/maole/ysyx/npc/csrc/src/sdb.cpp:168 welcome] Build time: 17:28:59, Nov 30 2026[0m
+Welcome to npc
+For help, type "help"
+======= Running MicroBench [input *test*] =======
+[qsort] Quick sort: * Passed.
+[queen] Queen placement: * Passed.
+[bf] Brainf**k interpreter: * Passed.
+[fib] Fibonacci number: * Passed.
+[sieve] Eratosthenes sieve: * Passed.
+[15pz] A* 15-puzzle search: * Passed.
+[dinic] Dinic's maxflow algorithm: * Passed.
+[lzip] Lzip compression: * Passed.
+[ssort] Suffix sort: * Passed.
+[md5] MD5 digest: * Passed.
+==================================================
+MicroBench PASS
+Scored time: 794.214 ms
+Total  time: 1138.281 ms
+branch: pred_right, pred_wrong, unpred_right, unpred_wrong:      51280      5325     38005      8709
+jal: pred_right, pred_wrong, unpred_right, unpred_wrong:       8345         0         0      3471
+miss: branch, jal, jalr :      14034,       3471,      12750
+count: branch, jal :     103319,      11816
+inst_num = 511689 clk_num = 1159165
+ipc = 0.441429
+flush_num = 30255
+ibuffer_empty_num = 0
+ibuffer_full_num = 0
+rob_full_num = 0
+[1;34m[/nfs/home/maole/ysyx/npc/csrc/src/sdb.cpp:211 run] npc: [1;32mHIT GOOD TRAP[0m at pc = 0x80004da0[0m

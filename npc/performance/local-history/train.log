@@ -1,0 +1,39 @@
+[1;34m[/nfs/home/maole/ysyx/npc/csrc/src/sdb.cpp:168 welcome] Build time: 17:28:59, Nov 30 2026[0m
+Welcome to npc
+For help, type "help"
+======= Running MicroBench [input *train*] =======
+[qsort] Quick sort: X Failed.
+  min time: 11787.599 ms [0]
+[queen] Queen placement: * Passed.
+  min time: 14407.232 ms [0]
+[bf] Brainf**k interpreter: * Passed.
+  min time: 22925.818 ms [0]
+[fib] Fibonacci number: * Passed.
+  min time: 196568.907 ms [0]
+[sieve] Eratosthenes sieve: * Passed.
+  min time: 7377.237 ms [0]
+[15pz] A* 15-puzzle search: * Passed.
+  min time: 13764.632 ms [0]
+[dinic] Dinic's maxflow algorithm: * Passed.
+  min time: 10066.670 ms [0]
+[lzip] Lzip compression: X Failed.
+  min time: 9408.012 ms [0]
+[ssort] Suffix sort: * Passed.
+  min time: 22224.636 ms [0]
+[md5] MD5 digest: * Passed.
+  min time: 6749.259 ms [0]
+==================================================
+MicroBench FAIL
+Scored time: 315280.002 ms
+Total  time: 350581.209 ms
+branch: pred_right, pred_wrong, unpred_right, unpred_wrong:   33916498   5372291   8803486   4818405
+jal: pred_right, pred_wrong, unpred_right, unpred_wrong:    1810564         0         0    324627
+miss: branch, jal, jalr :   10190696,     324627,    2033003
+count: branch, jal :   52910680,    2135191
+inst_num = 186735009 clk_num = 350603628
+ipc = 0.53261
+flush_num = 12548326
+ibuffer_empty_num = 0
+ibuffer_full_num = 0
+rob_full_num = 0
+[1;34m[/nfs/home/maole/ysyx/npc/csrc/src/sdb.cpp:214 run] npc: [1;31mHIT BAD TRAP[0m at pc = 0x80004da0[0m

@@ -33,9 +33,9 @@ int main(int argc, char **argv) {
   try{
     sim->reset(20);
     sdb->welcome();
-    sdb->run();
+    return sdb->run();
   } catch (const std::exception& e){
     std::cerr << "Caught exception: " << e.what() << std::endl;
+    return 1;
   }
-  return 0;
 }

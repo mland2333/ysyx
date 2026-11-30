@@ -179,7 +179,7 @@ int Sdb::run() {
   char *cmd;
   char *strend;
   std::string line;
-  SIM_STATE result;
+  SIM_STATE result = SIM_STATE::NORMAL;
   if (args.is_batch) {
     result = cmd_c(this, nullptr);
   } else {
@@ -225,7 +225,7 @@ int Sdb::run() {
     break;
   }
 
-  return 0;
+  return args.is_batch && (result != SIM_STATE::QUIT || sim->cpu.gpr[10] != 0);
 }
 
 Sdb::~Sdb() {

@@ -1,0 +1,24 @@
+[1;34m[/nfs/home/maole/ysyx/npc/csrc/src/debug/difftest.cpp:38 init_difftest] Differential testing: [1;32mON[0m[0m
+[1;34m[/nfs/home/maole/ysyx/npc/csrc/src/debug/difftest.cpp:43 init_difftest] The result of every instruction will be compared with /nfs/home/maole/ysyx/npc/build/debug-train/nemu/build/riscv32-nemu-interpreter-so. This will help you a lot for debugging, but also significantly reduce the performance. If it is not necessary, you can turn it off in menuconfig.[0m
+[1;34m[src/memory/paddr.c:130 init_mem] physical memory area [0x80000000, 0x87ffffff][0m
+[1;34m[/nfs/home/maole/ysyx/npc/csrc/src/sdb.cpp:170 welcome] Build time: 18:46:41, Nov 30 2026[0m
+Welcome to npc
+For help, type "help"
+======= Running MicroBench [input *train*] =======
+[qsort] Quick sort: * Passed.
+  min time: 11641.874 ms [0]
+==================================================
+MicroBench PASS
+Scored time: 11641.874 ms
+Total  time: 18261.762 ms
+branch: pred_right, pred_wrong, unpred_right, unpred_wrong:     927228    117084    220974    143227
+jal: pred_right, pred_wrong, unpred_right, unpred_wrong:      89961         0         0       506
+miss: branch, jal, jalr :     260311,        506,      80410
+count: branch, jal :    1408513,      90467
+inst_num = 8021825 clk_num = 18281429
+ipc = 0.438796
+flush_num = 341227
+ibuffer_empty_num = 0
+ibuffer_full_num = 0
+rob_full_num = 0
+[1;34m[/nfs/home/maole/ysyx/npc/csrc/src/sdb.cpp:213 run] npc: [1;32mHIT GOOD TRAP[0m at pc = 0x80004f38[0m

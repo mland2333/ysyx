@@ -15,3 +15,7 @@
 !*.sv
 chisel/
 build/
+!/tests/LICENSE
+!/performance.md
+!/performance/**/*.csv
+!/performance/**/*.log

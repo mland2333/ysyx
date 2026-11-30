@@ -6,12 +6,13 @@ import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import time
 
 NPC = Path(__file__).resolve().parent
-BENCH = NPC.parent / "am-kernels/benchmarks/microbench"
+BENCH = NPC / "tests/microbench"
 CASES = ("qsort", "queen", "bf", "fib", "sieve", "15pz", "dinic", "lzip", "ssort", "md5")
 COUNTERS = ("instructions", "cycles", "branches", "direction_misses", "flushes")
 PLACEHOLDER = b"The insert-arg rule in Makefile will insert mainargs here."
@@ -90,7 +91,7 @@ def main():
     elapsed = time.monotonic() - start
     fields = ("case", "status", *COUNTERS, "ipc", "direction_accuracy", "wall_s")
     with (directory / "summary.csv").open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
         if not errors:
             results["TOTAL"] = {k: sum(row[k] for row in results.values()) for k in COUNTERS}
@@ -104,6 +105,10 @@ def main():
             row["direction_accuracy"] = (1 - row["direction_misses"] / row["branches"]
                                          if row["branches"] else "")
             writer.writerow(dict(case=case, status="PASS", **row))
+    archive = NPC / "performance/parallel" / f"{directory.name}.csv"
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(directory / "summary.csv", archive)
+    print(f"Summary: {archive}")
     print(f"{len(CASES) - len(errors)}/{len(CASES)} passed; wall {elapsed:.2f}s")
     if not errors:
         total = results["TOTAL"]
